@@ -4,8 +4,12 @@ on:
     pull_request:
       branches:
         - 'jazzy'
-    schedule:
-      - cron: '33 6 * * *'
+    workflow_call:
+      inputs:
+        ci_target_ref:
+          required: true
+          type: string
+    workflow_dispatch:
 
 jobs:
 
@@ -21,17 +25,37 @@ jobs:
               ros_distribution: jazzy
       container:
         image: ${{ matrix.docker_image }}
+
       steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ci_target_ref }}
+
       - uses: ros-tooling/setup-ros@0.7.13
+        id: setup_ros
+        continue-on-error: true
         with:
           use-ros2-testing: false
           required-ros-distributions: ${{ matrix.ros_distribution }}
+
+      # Retry setup-ros once: its apt install sometimes hits Ubuntu mirrors mid-sync (404s)
+      - if: steps.setup_ros.outcome == 'failure'
+        run: sleep 120
+
+      - if: steps.setup_ros.outcome == 'failure'
+        uses: ros-tooling/setup-ros@0.7.13
+        with:
+          use-ros2-testing: false
+          required-ros-distributions: ${{ matrix.ros_distribution }}
+
       - name : Download and install dependencies
         run: |
           apt-get install ros-${{ matrix.ros_distribution }}-micro-ros-msgs
           apt-get install ros-${{ matrix.ros_distribution }}-rmw-fastrtps-cpp
+
       - uses : ros-tooling/action-ros-ci@0.4.3
         with:
           package-name: "micro_ros_agent"
           target-ros2-distro: ${{ matrix.ros_distribution }}
+          # action-ros-ci re-clones the repo at github.sha (the default branch on nightly runs)
+          ref: ${{ inputs.ci_target_ref }}
