@@ -3,9 +3,19 @@ name: CI micro-ROS Agent
 on:
     pull_request:
       branches:
+<<<<<<< HEAD
         - 'lyrical'
     schedule:
       - cron: '33 6 * * *'
+=======
+        - 'rolling'
+    workflow_call:
+      inputs:
+        ci_target_ref:
+          required: true
+          type: string
+    workflow_dispatch:
+>>>>>>> bcbf628 (Update CI and remove Kilted (#288))
 
 jobs:
 
@@ -18,20 +28,56 @@ jobs:
           ros_distribution: [ lyrical ]
           include:
             - docker_image: ubuntu:26.04
+<<<<<<< HEAD
               ros_distribution: lyrical
+=======
+              ros_distribution: rolling
+
+>>>>>>> bcbf628 (Update CI and remove Kilted (#288))
       container:
         image: ${{ matrix.docker_image }}
+
       steps:
+<<<<<<< HEAD
       - uses: actions/checkout@v4
       - uses: ros-tooling/setup-ros@0.7.19
+=======
+      - uses: actions/checkout@v7
+>>>>>>> bcbf628 (Update CI and remove Kilted (#288))
         with:
-          use-ros2-testing: false
+          ref: ${{ inputs.ci_target_ref }}
+
+      - uses: ros-tooling/setup-ros@0.7.19
+        id: setup_ros
+        continue-on-error: true
+        with:
+          # Rolling binaries for Ubuntu Resolute are only published to the
+          # ros2-testing repository
+          # Revert once Rolling syncs to the main repository
+          use-ros2-testing: true
           required-ros-distributions: ${{ matrix.ros_distribution }}
+
+      # Retry setup-ros once: its apt install sometimes hits Ubuntu mirrors mid-sync (404s)
+      - if: steps.setup_ros.outcome == 'failure'
+        run: sleep 120
+
+      - if: steps.setup_ros.outcome == 'failure'
+        uses: ros-tooling/setup-ros@0.7.19
+        with:
+          use-ros2-testing: true
+          required-ros-distributions: ${{ matrix.ros_distribution }}
+
       - name : Download and install dependencies
         run: |
           apt-get install ros-${{ matrix.ros_distribution }}-micro-ros-msgs
           apt-get install ros-${{ matrix.ros_distribution }}-rmw-fastrtps-cpp
+<<<<<<< HEAD
+=======
+
+>>>>>>> bcbf628 (Update CI and remove Kilted (#288))
       - uses : ros-tooling/action-ros-ci@0.4.8
         with:
           package-name: "micro_ros_agent"
           target-ros2-distro: ${{ matrix.ros_distribution }}
+          # action-ros-ci re-clones the repo at github.sha (the default branch on nightly runs)
+          ref: ${{ inputs.ci_target_ref }}
